@@ -683,7 +683,7 @@
     for (var i = 0; i < segs.length; i++) {
       segs[i].classList.toggle('on', segs[i].getAttribute('data-view') === state.view);
     }
-    $('btnToday').style.visibility = (year ? isCurrentYear() : isCurrentMonth()) ? 'hidden' : 'visible';
+    $('btnToday').style.display = (year ? isCurrentYear() : isCurrentMonth()) ? 'none' : '';
     if (year) renderYear(); else renderMonth();
   }
 
