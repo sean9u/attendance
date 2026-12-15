@@ -23,16 +23,20 @@
     --green-deep:#0a7a4a;
     --orange:#f79009;
     --red:#f04438;
+    --ot:#ff4d4f;
+    --ot-2:#ff8a3d;
     --shadow:0 6px 20px rgba(20,40,80,.07);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;padding:0;}
+  html,body{margin:0;padding:0;max-width:100%;}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   body{
     background:var(--bg);
     color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
     font-size:15px;line-height:1.5;
     -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
     padding-bottom:calc(24px + env(safe-area-inset-bottom));
   }
   button{font-family:inherit;border:0;background:none;padding:0;color:inherit;cursor:pointer;}
@@ -41,7 +45,7 @@
   /* ---------- Hero ---------- */
   .hero{
     position:relative;
-    padding:calc(18px + env(safe-area-inset-top)) 20px 28px;
+    padding:calc(18px + env(safe-area-inset-top)) 16px 34px;
     background:linear-gradient(158deg,#3d8bff 0%,#1677ff 42%,#0b4fd0 100%);
     border-radius:0 0 30px 30px;
     color:#fff;
@@ -57,9 +61,9 @@
   }
   .hero-top{
     position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
-    font-size:14px;letter-spacing:.3px;
+    font-size:14px;letter-spacing:.3px;padding:0 4px;
   }
-  .hero-top .who{display:flex;align-items:center;gap:8px;opacity:.92;}
+  .hero-top .who{display:flex;align-items:center;gap:8px;opacity:.95;}
   .avatar{
     width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.25);
     display:grid;place-items:center;font-size:12px;font-weight:600;
@@ -69,99 +73,145 @@
     display:grid;place-items:center;font-size:16px;
   }
   .icon-btn:active{background:rgba(255,255,255,.3);}
+  .date-line{position:relative;z-index:2;margin:14px 4px 0;font-size:13.5px;opacity:.9;}
+  .date-line b{font-weight:600;}
 
-  .clock{
-    position:relative;z-index:2;margin-top:18px;
-    font-size:52px;font-weight:250;letter-spacing:1px;
-    font-variant-numeric:tabular-nums;
-    line-height:1.05;
+  /* 今日录入卡片 */
+  .today-card{
+    position:relative;z-index:2;margin-top:14px;
+    background:rgba(255,255,255,.97);color:var(--ink);
+    border-radius:20px;padding:14px 16px 16px;
+    box-shadow:0 12px 30px rgba(3,26,74,.22);
   }
-  .clock small{font-size:16px;font-weight:400;opacity:.8;margin-left:6px;letter-spacing:0;}
-  .date-line{position:relative;z-index:2;margin-top:6px;font-size:13.5px;opacity:.85;}
-
-  /* punch button */
-  .punch-wrap{position:relative;z-index:2;display:grid;place-items:center;margin:22px 0 4px;}
-  .punch-btn{
-    position:relative;
-    width:168px;height:168px;border-radius:50%;
-    background:radial-gradient(circle at 50% 32%,#ffffff 0%,#eef4ff 62%,#dfe9ff 100%);
-    color:var(--blue-deep);
-    display:grid;place-content:center;gap:4px;
-    box-shadow:0 14px 34px rgba(3,26,74,.28), 0 0 0 12px rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.9);
-    transition:transform .18s ease, box-shadow .18s ease;
+  .tc-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
+  .tc-head h3{font-size:15px;font-weight:600;}
+  .tc-head span{font-size:12px;color:var(--ink-3);}
+  .tc-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .tc-box{
+    background:#f4f6fa;border-radius:12px;padding:8px 10px;
+    display:flex;flex-direction:column;gap:2px;
   }
-  .punch-btn:active{transform:scale(.965);box-shadow:0 8px 20px rgba(3,26,74,.3), 0 0 0 10px rgba(255,255,255,.14);}
-  .punch-btn .pb-main{font-size:22px;font-weight:600;letter-spacing:1px;}
-  .punch-btn .pb-sub{font-size:12px;color:#5470a8;letter-spacing:.5px;font-variant-numeric:tabular-nums;}
-  .punch-btn.done{
-    background:radial-gradient(circle at 50% 32%,#ffffff 0%,#eafaf1 62%,#d7f5e4 100%);
-    color:var(--green-deep);
+  .tc-box label{font-size:11.5px;color:var(--ink-3);}
+  .tc-box input[type=time]{
+    border:0;background:transparent;font-size:19px;font-weight:600;color:var(--ink);
+    font-family:inherit;font-variant-numeric:tabular-nums;outline:none;width:100%;padding:0;
   }
-  .punch-btn.done .pb-sub{color:#3f8c6b;}
-  .punch-pulse{
-    position:absolute;inset:-8px;border-radius:50%;
-    border:1px solid rgba(255,255,255,.4);
-    animation:pulse 2.6s ease-out infinite;
-  }
-  @keyframes pulse{
-    0%{transform:scale(.92);opacity:.7}
-    70%{transform:scale(1.14);opacity:0}
-    100%{opacity:0}
-  }
-  .today-status{
-    position:relative;z-index:2;text-align:center;font-size:13px;opacity:.92;margin-top:14px;
+  .tc-preview{
+    margin-top:12px;font-size:13px;color:var(--ink-2);
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:26px;
     font-variant-numeric:tabular-nums;
   }
-  .today-status b{font-weight:600;}
+  .tc-preview b{color:var(--ink);font-size:15px;}
+  .muted{color:var(--ink-3);}
+  .btn-save{
+    margin-top:12px;width:100%;height:44px;border-radius:12px;
+    background:linear-gradient(135deg,#3d8bff,#1677ff);color:#fff;
+    font-size:15px;font-weight:600;box-shadow:0 8px 18px rgba(22,119,255,.26);
+  }
+  .btn-save:active{opacity:.9;}
+
+  /* ---------- 加班醒目样式 ---------- */
+  .otpill{
+    display:inline-flex;align-items:center;gap:4px;
+    background:linear-gradient(135deg,var(--ot-2),var(--ot));
+    color:#fff;font-weight:700;font-size:11.5px;line-height:1.4;
+    padding:2px 8px;border-radius:999px;white-space:nowrap;
+    box-shadow:0 3px 8px rgba(255,77,79,.3);
+  }
+  .otpill::before{content:"加班";font-weight:600;opacity:.92;}
+  .otpill.big{font-size:13.5px;padding:4px 11px;box-shadow:0 5px 12px rgba(255,77,79,.34);}
+  .otpill.big::before{content:"加班";}
 
   /* ---------- Stats ---------- */
   .stats{
-    display:grid;grid-template-columns:repeat(5,1fr);
-    background:var(--card);margin:-16px 16px 0;border-radius:18px;
-    box-shadow:var(--shadow);padding:14px 2px;position:relative;z-index:3;
+    background:var(--card);margin:-18px 16px 0;border-radius:18px;
+    box-shadow:var(--shadow);padding:12px 10px 14px;position:relative;z-index:3;
   }
-  .stat{text-align:center;position:relative;min-width:0;}
+  .stats-scope{
+    font-size:11.5px;color:var(--ink-3);padding:0 4px 8px;display:flex;justify-content:space-between;
+  }
+  .stats-grid{display:grid;grid-template-columns:repeat(5,1fr);}
+  .stat{text-align:center;position:relative;min-width:0;padding:4px 0;}
   .stat + .stat::before{
-    content:"";position:absolute;left:0;top:14%;height:72%;width:1px;background:var(--line);
+    content:"";position:absolute;left:0;top:16%;height:68%;width:1px;background:var(--line);
   }
   .stat .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.3px;}
   .stat .v small{font-size:10.5px;font-weight:400;color:var(--ink-3);margin-left:1px;}
   .stat .k{font-size:11px;color:var(--ink-3);margin-top:2px;white-space:nowrap;}
   .stat.late .v{color:var(--orange);}
   .stat.early .v{color:var(--orange);}
-  .stat.ot .v{color:var(--green-deep);}
+  .stat.ot{margin:-4px 0;border-radius:12px;background:linear-gradient(180deg,rgba(255,77,79,.08),rgba(255,77,79,.16));}
+  .stat.ot::before{display:none;}
+  .stat.ot .v{color:#e02d2d;font-size:19px;font-weight:700;}
+  .stat.ot .v small{color:#e02d2d;opacity:.75;}
+  .stat.ot .k{color:#d4363c;font-weight:600;}
 
-  /* ---------- Records ---------- */
+  /* ---------- 视图切换 ---------- */
   .section{margin:18px 16px 0;}
+  .viewbar{display:flex;align-items:center;justify-content:space-between;gap:8px 10px;flex-wrap:wrap;margin-bottom:10px;}
+  .seg{display:inline-flex;background:#e9edf5;border-radius:11px;padding:3px;}
+  .seg-btn{
+    font-size:13px;padding:6px 16px;border-radius:9px;color:var(--ink-2);font-weight:500;
+  }
+  .seg-btn.on{background:#fff;color:var(--blue-deep);font-weight:600;box-shadow:0 2px 6px rgba(20,40,80,.1);}
+  .nav{display:flex;align-items:center;gap:6px;margin-left:auto;}
+  .nav button{
+    width:30px;height:30px;border-radius:9px;background:#fff;color:var(--ink-2);
+    font-size:16px;line-height:1;box-shadow:0 2px 6px rgba(20,40,80,.06);
+  }
+  .nav button:active{background:#eef2f9;}
+  .nav .period{font-size:14px;font-weight:600;min-width:92px;text-align:center;font-variant-numeric:tabular-nums;}
+  .nav .today-btn{width:auto;padding:0 9px;font-size:12px;color:var(--blue);}
+
   .sec-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px;}
   .sec-head h2{font-size:15.5px;font-weight:600;letter-spacing:.2px;}
   .sec-head .link{font-size:12.5px;color:var(--blue);opacity:.9;}
   .card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;}
-  .rec{
-    display:flex;align-items:center;gap:12px;padding:13px 16px;
-    border-bottom:1px solid var(--line);
-  }
+
+  /* ---------- 月视图记录 ---------- */
+  .rec{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);}
   .rec:last-child{border-bottom:0;}
   .rec:active{background:#fafbfe;}
-  .rec .d{width:52px;flex:none;}
-  .rec .d .dd{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;}
+  .rec .d{width:44px;flex:none;}
+  .rec .d .dd{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15;}
   .rec .d .ww{font-size:11px;color:var(--ink-3);}
-  .rec .times{flex:1;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;min-width:0;}
+  .rec .times{flex:1;display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums;min-width:0;}
   .tchip{
-    font-size:13px;padding:3px 9px;border-radius:8px;background:#f2f5fb;color:var(--ink-2);
-    min-width:56px;text-align:center;
+    font-size:13px;padding:3px 8px;border-radius:8px;background:#f2f5fb;color:var(--ink-2);
+    min-width:52px;text-align:center;
   }
   .tchip.in{background:rgba(18,183,106,.1);color:var(--green-deep);}
   .tchip.out{background:rgba(22,119,255,.1);color:var(--blue-deep);}
-  .tchip.empty{color:var(--ink-3);background:#f6f7fa;}
+  .tchip.empty{color:var(--ink-3);background:#f6f7fa;min-width:74px;}
   .arrow{color:#cfd6e2;font-size:12px;}
-  .rec .meta{font-size:11.5px;color:var(--ink-3);text-align:right;min-width:52px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;}
-  .rec .meta .ot{font-size:11px;color:var(--green-deep);margin-top:2px;font-weight:500;}
-  .tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:5px;margin-left:4px;vertical-align:1px;}
+  .rec .meta{
+    font-size:12px;color:var(--ink-2);text-align:right;min-width:66px;
+    font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;
+    display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+  }
+  .rec .meta .dur{font-size:13px;font-weight:600;color:var(--ink);}
+  .tag{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:5px;margin-left:4px;vertical-align:1px;font-weight:500;}
   .tag.late{background:rgba(247,144,9,.14);color:#b26006;}
   .tag.early{background:rgba(240,68,56,.12);color:#b42318;}
   .tag.rest{background:#f1f3f7;color:#8b94a3;}
-  .empty-tip{padding:28px 16px;text-align:center;color:var(--ink-3);font-size:13px;}
+  .rec.none .d .dd{color:var(--ink-3);font-weight:500;}
+  .rec.future{opacity:.45;}
+  .empty-tip{padding:26px 16px;text-align:center;color:var(--ink-3);font-size:13px;}
+
+  /* ---------- 年视图 ---------- */
+  .year-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .ym{
+    background:var(--card);border-radius:16px;box-shadow:var(--shadow);
+    padding:12px 12px 11px;text-align:left;display:block;
+  }
+  .ym:active{background:#fafbfe;}
+  .ym .ym-m{font-size:15px;font-weight:600;margin-bottom:6px;}
+  .ym .ym-row{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3);margin-top:2px;}
+  .ym .ym-row b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;}
+  .ym .otpill{margin-top:7px;}
+  .ym .ym-none{margin-top:7px;font-size:11.5px;color:var(--ink-3);}
+  .ym.cur{border:1.5px solid rgba(22,119,255,.35);}
+  .ym.none{opacity:.6;}
 
   /* ---------- Sheet ---------- */
   .mask{
@@ -184,9 +234,9 @@
   .field:last-of-type{border-bottom:0;}
   .field label{font-size:14px;color:var(--ink-2);}
   .field input[type=time],.field input[type=text],.field input[type=number]{
-    border:0;background:#f4f6fa;border-radius:9px;padding:7px 10px;font-size:14px;
+    border:0;background:#f4f6fa;border-radius:9px;padding:7px 10px;font-size:16px;
     color:var(--ink);font-family:inherit;font-variant-numeric:tabular-nums;text-align:right;outline:none;
-    width:120px;
+    width:124px;
   }
   .btn-primary{
     width:100%;height:46px;border-radius:12px;background:linear-gradient(135deg,#3d8bff,#1677ff);
@@ -201,10 +251,11 @@
   .btn-danger{color:var(--red);background:rgba(240,68,56,.08);}
   .hint{font-size:12px;color:var(--ink-3);line-height:1.6;margin-top:14px;}
   .day-preview{
-    font-size:12.5px;color:var(--ink-2);background:#f4f6fa;border-radius:10px;
-    padding:9px 12px;margin-top:12px;font-variant-numeric:tabular-nums;
+    font-size:13px;color:var(--ink-2);background:#f4f6fa;border-radius:10px;
+    padding:10px 12px;margin-top:12px;font-variant-numeric:tabular-nums;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   }
-  .day-preview b{color:var(--green-deep);}
+  .day-preview b{color:var(--ink);font-size:15px;}
 
   .toast{
     position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);
@@ -212,6 +263,33 @@
     opacity:0;pointer-events:none;transition:all .2s ease;z-index:99;max-width:78vw;text-align:center;
   }
   .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1);}
+
+  /* ---------- 小屏手机（≤360px）适配 ---------- */
+  @media (max-width:360px){
+    .hero{padding-left:12px;padding-right:12px;}
+    .today-card{padding:13px 13px 15px;border-radius:18px;}
+    .tc-box{padding:7px 9px;}
+    .tc-box input[type=time]{font-size:17px;}
+    .btn-save{height:42px;}
+    .stats{margin-left:12px;margin-right:12px;padding:10px 6px 12px;}
+    .stat .v{font-size:15px;}
+    .stat .k{font-size:10px;}
+    .stat.ot .v{font-size:16.5px;}
+    .section{margin-left:12px;margin-right:12px;}
+    .seg-btn{padding:6px 12px;font-size:12.5px;}
+    .nav .period{min-width:84px;font-size:13.5px;}
+    .rec{padding:11px 11px;gap:8px;}
+    .rec .d{width:38px;}
+    .rec .d .dd{font-size:15px;}
+    .tchip{min-width:48px;padding:3px 6px;font-size:12.5px;}
+    .tchip.empty{min-width:66px;}
+    .rec .meta{min-width:56px;}
+    .rec .meta .dur{font-size:12.5px;}
+    .otpill{font-size:11px;padding:2px 7px;}
+    .year-grid{grid-template-columns:repeat(2,1fr);gap:8px;}
+    .ym{padding:10px 11px;}
+    .field input[type=time],.field input[type=text],.field input[type=number]{width:112px;}
+  }
 </style>
 </head>
 <body>
@@ -225,35 +303,63 @@
     <button class="icon-btn" id="btnSettings" aria-label="设置">⚙</button>
   </div>
 
-  <div class="clock" id="clock">--:--<small id="clockSec">:--</small></div>
   <div class="date-line" id="dateLine">—</div>
 
-  <div class="punch-wrap">
-    <button class="punch-btn" id="punchBtn">
-      <span class="punch-pulse"></span>
-      <span class="pb-main" id="pbMain">上班打卡</span>
-      <span class="pb-sub" id="pbSub">09:00 上班</span>
-    </button>
+  <div class="today-card">
+    <div class="tc-head">
+      <h3>今日录入</h3>
+      <span id="tcDate">—</span>
+    </div>
+    <div class="tc-row">
+      <div class="tc-box">
+        <label for="todayIn">上班时间</label>
+        <input type="time" id="todayIn" />
+      </div>
+      <div class="tc-box">
+        <label for="todayOut">下班时间</label>
+        <input type="time" id="todayOut" />
+      </div>
+    </div>
+    <div class="tc-preview" id="todayPreview"></div>
+    <button class="btn-save" id="btnSaveToday">保存今天</button>
   </div>
-  <div class="today-status" id="todayStatus">今日还没有打卡记录</div>
 </header>
 
-<section class="stats card" style="border-radius:18px">
-  <div class="stat"><div class="v" id="stDays">0<small>天</small></div><div class="k">本月出勤</div></div>
-  <div class="stat late"><div class="v" id="stLate">0<small>次</small></div><div class="k">迟到</div></div>
-  <div class="stat early"><div class="v" id="stEarly">0<small>次</small></div><div class="k">早退</div></div>
-  <div class="stat"><div class="v" id="stAvg">0<small>h</small></div><div class="k">平均工时</div></div>
-  <div class="stat ot"><div class="v" id="stOT">0<small>h</small></div><div class="k">加班合计</div></div>
+<section class="stats">
+  <div class="stats-scope"><span id="statsScope">—</span><span id="statsShould">—</span></div>
+  <div class="stats-grid">
+    <div class="stat"><div class="v" id="stDays">0<small>天</small></div><div class="k">出勤</div></div>
+    <div class="stat late"><div class="v" id="stLate">0<small>次</small></div><div class="k">迟到</div></div>
+    <div class="stat early"><div class="v" id="stEarly">0<small>次</small></div><div class="k">早退</div></div>
+    <div class="stat"><div class="v" id="stAvg">0<small>h</small></div><div class="k">平均工时</div></div>
+    <div class="stat ot"><div class="v" id="stOT">0<small>h</small></div><div class="k">加班合计</div></div>
+  </div>
 </section>
 
 <section class="section">
+  <div class="viewbar">
+    <div class="seg" id="segView">
+      <button class="seg-btn on" data-view="month">月视图</button>
+      <button class="seg-btn" data-view="year">年视图</button>
+    </div>
+    <div class="nav">
+      <button id="btnPrev" aria-label="上一个">‹</button>
+      <span class="period" id="periodLabel">—</span>
+      <button id="btnNext" aria-label="下一个">›</button>
+      <button class="today-btn" id="btnToday">今</button>
+    </div>
+  </div>
+
   <div class="sec-head">
-    <h2 id="monthTitle">本月记录</h2>
+    <h2 id="listTitle">本月记录</h2>
     <button class="link" id="btnExport">导出 CSV</button>
   </div>
-  <div class="card" id="recordCard">
+
+  <div class="card" id="monthCard">
     <ul id="recordList" style="list-style:none;margin:0;padding:0"></ul>
   </div>
+
+  <div class="year-grid" id="yearGrid" style="display:none"></div>
 </section>
 
 <div class="mask" id="mask"></div>
@@ -271,8 +377,8 @@
   <button class="btn-ghost" id="btnTestData">生成演示数据</button>
   <button class="btn-ghost btn-danger" id="btnClear">清空全部记录</button>
   <div class="hint">
-    标准工时：当天实际工时超过这个数的部分算加班。例如设 2 小时，09:00–11:30 打卡就是加班 0.5 小时。<br />
-    迟到 = 上班打卡晚于「上班时间」；早退 = 下班打卡早于「下班时间」。<br />
+    标准工时：当天实际工时超过这个数的部分算加班。例如设 2 小时，11:00–13:30 就是加班 0.5 小时。<br />
+    迟到 = 上班晚于「上班时间」；早退 = 下班早于「下班时间」。<br />
     数据存放在浏览器 localStorage，换手机或清理微信缓存会丢失，建议定期「导出 CSV」备份。
   </div>
 </div>
@@ -281,7 +387,7 @@
 <div class="sheet" id="sheetDay">
   <div class="grab"></div>
   <h3 id="dayTitle">编辑记录</h3>
-  <div class="sub" id="daySub">补卡或修正当天时间</div>
+  <div class="sub" id="daySub">手动填写这天的上下班时间</div>
   <div class="field"><label>上班时间</label><input type="time" id="dayIn" /></div>
   <div class="field"><label>下班时间</label><input type="time" id="dayOut" /></div>
   <div class="day-preview" id="dayPreview"></div>
@@ -299,7 +405,9 @@
 
   var state = {
     settings: { name: '', start: '09:00', end: '18:00', std: 8 },
-    records: {} // 'YYYY-MM-DD': { in: 'HH:MM', out: 'HH:MM' }
+    records: {},            // 'YYYY-MM-DD': { in: 'HH:MM', out: 'HH:MM' }
+    view: 'month',          // 'month' | 'year'
+    cursor: null            // { y: 2026, m: 11 }  m 从 0 开始
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -326,7 +434,10 @@
   }
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        settings: state.settings,
+        records: state.records
+      }));
     } catch (e) {
       toast('存储失败，可能开启了无痕模式');
     }
@@ -337,6 +448,7 @@
     var t = d || new Date();
     return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
   }
+  function keyOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
   function toMin(hhmm) {
     if (!hhmm) return null;
     var p = hhmm.split(':');
@@ -351,6 +463,7 @@
     var h = Math.floor(m / 60), mm = Math.round(m % 60);
     return h + 'h' + (mm ? mm + 'm' : '');
   }
+  function hoursText(m) { return (m / 60).toFixed(1) + 'h'; }
   function workMin(r) {
     if (!r || !r.in || !r.out) return null;
     var m = toMin(r.out) - toMin(r.in);
@@ -372,189 +485,213 @@
     var w = d.getDay();
     return w === 0 || w === 6;
   }
-
-  /* ---------------- render ---------------- */
-  function renderClock() {
-    var d = new Date();
-    $('clock').childNodes[0].nodeValue = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    $('clockSec').textContent = ':' + pad(d.getSeconds());
-    $('dateLine').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] +
-      ' · ' + state.settings.start + ' – ' + state.settings.end + ' · 标准 ' + state.settings.std + 'h';
+  function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+  function resetCursor() {
+    var n = new Date();
+    state.cursor = { y: n.getFullYear(), m: n.getMonth() };
+  }
+  function isCurrentMonth() {
+    var n = new Date();
+    return state.cursor.y === n.getFullYear() && state.cursor.m === n.getMonth();
+  }
+  function isCurrentYear() {
+    return state.cursor.y === new Date().getFullYear();
   }
 
-  function renderPunch() {
-    var key = todayKey();
-    var rec = state.records[key] || {};
-    var btn = $('punchBtn'), main = $('pbMain'), sub = $('pbSub');
-    btn.classList.remove('done');
-
-    if (!rec.in) {
-      main.textContent = '上班打卡';
-      sub.textContent = state.settings.start + ' 上班';
-    } else if (!rec.out) {
-      main.textContent = '下班打卡';
-      sub.textContent = '上班 ' + rec.in;
-    } else {
-      main.textContent = '已完成';
-      sub.textContent = rec.in + ' → ' + rec.out;
-      btn.classList.add('done');
-    }
-
-    var s = $('todayStatus');
-    if (!rec.in && !rec.out) {
-      s.innerHTML = '今日还没有打卡记录';
-    } else if (rec.in && !rec.out) {
-      s.innerHTML = '上班 <b>' + rec.in + '</b> · 已工作 <b id="workDur">—</b><span id="workOT"></span>';
-      updateWorkDur(rec.in, null);
-    } else {
-      var m = workMin(rec);
-      var ot = otMin(m);
-      s.innerHTML = '上班 <b>' + rec.in + '</b> · 下班 <b>' + rec.out + '</b> · 工时 <b>' + durationText(m) + '</b>' +
-        (ot > 0 ? ' · 加班 <b>' + durationText(ot) + '</b>' : '');
-    }
-  }
-
-  function updateWorkDur(startHM, endHM) {
-    var el = $('workDur');
-    if (!el) return;
-    var end = endHM ? toMin(endHM) : (new Date().getHours() * 60 + new Date().getMinutes());
-    var m = end - toMin(startHM);
-    if (m < 0) m += 1440;
-    el.textContent = durationText(m);
-    var otEl = $('workOT');
-    if (otEl) {
-      var ot = m - stdMin();
-      otEl.innerHTML = ot > 0 ? ' · 已加班 <b>' + durationText(ot) + '</b>' : '';
-    }
-  }
-
-  function monthPrefix() {
-    var d = new Date();
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
-  }
-
-  function renderStats() {
-    var pre = monthPrefix();
-    var days = 0, late = 0, early = 0, totalMin = 0, fullDays = 0, otTotal = 0;
-    var now = new Date();
-    var today = now.getDate();
-
-    // 应出勤：本月 1 号到今天的工作日
-    var workDays = 0;
-    for (var i = 1; i <= today; i++) {
-      var w = new Date(now.getFullYear(), now.getMonth(), i).getDay();
-      if (w !== 0 && w !== 6) workDays++;
-    }
-
+  /* ---------------- 统计 ---------------- */
+  function collect(y, m) { // m 为 null 表示全年
+    var out = { days: 0, late: 0, early: 0, total: 0, full: 0, ot: 0 };
+    var pre = m == null ? y + '-' : y + '-' + pad(m + 1) + '-';
     Object.keys(state.records).forEach(function (k) {
       if (k.indexOf(pre) !== 0) return;
       var r = state.records[k] || {};
       if (r.in) {
-        days++;
-        if (toMin(r.in) > toMin(state.settings.start)) late++;
+        out.days++;
+        if (toMin(r.in) > toMin(state.settings.start)) out.late++;
       }
-      if (r.out && toMin(r.out) < toMin(state.settings.end)) early++;
-      var m = workMin(r);
-      if (m != null) {
-        fullDays++;
-        totalMin += m;
-        otTotal += otMin(m);
+      if (r.out && toMin(r.out) < toMin(state.settings.end)) out.early++;
+      var w = workMin(r);
+      if (w != null) {
+        out.full++;
+        out.total += w;
+        out.ot += otMin(w);
       }
     });
-
-    var avg = fullDays ? Math.round(totalMin / fullDays) : 0;
-    $('stDays').innerHTML = days + '<small>天</small>';
-    $('stLate').innerHTML = late + '<small>次</small>';
-    $('stEarly').innerHTML = early + '<small>次</small>';
-    $('stAvg').innerHTML = (avg / 60).toFixed(1) + '<small>h</small>';
-    $('stOT').innerHTML = (otTotal / 60).toFixed(1) + '<small>h</small>';
-    $('monthTitle').textContent = (now.getMonth() + 1) + ' 月记录 · 应出勤 ' + workDays + ' 天';
+    return out;
   }
-
-  function renderList() {
-    var pre = monthPrefix();
-    var keys = Object.keys(state.records).filter(function (k) { return k.indexOf(pre) === 0; }).sort().reverse();
-    var ul = $('recordList');
-    ul.innerHTML = '';
-
-    if (!keys.length) {
-      ul.innerHTML = '<li class="empty-tip">本月还没有记录，点上面的圆按钮开始打卡</li>';
-      return;
+  function shouldAttend(y, m) {
+    var n = new Date();
+    var last = daysInMonth(y, m);
+    var limit = last;
+    if (y === n.getFullYear() && m === n.getMonth()) limit = n.getDate();
+    if (y > n.getFullYear() || (y === n.getFullYear() && m > n.getMonth())) limit = 0;
+    var c = 0;
+    for (var i = 1; i <= limit; i++) {
+      var w = new Date(y, m, i).getDay();
+      if (w !== 0 && w !== 6) c++;
     }
-
-    keys.forEach(function (key) {
-      var r = state.records[key] || {};
-      var p = key.split('-');
-      var d = new Date(+p[0], +p[1] - 1, +p[2]);
-      var rest = isRestDay(key);
-
-      var late = r.in && toMin(r.in) > toMin(state.settings.start);
-      var early = r.out && toMin(r.out) < toMin(state.settings.end);
-      var m = workMin(r);
-      var ot = otMin(m);
-      var dur = m != null ? durationText(m) : (r.in ? '进行中' : '—');
-
-      var li = document.createElement('li');
-      li.className = 'rec';
-      li.innerHTML =
-        '<div class="d"><div class="dd">' + p[2] + '</div><div class="ww">' + WEEK[d.getDay()] + '</div></div>' +
-        '<div class="times">' +
-          '<span class="tchip ' + (r.in ? 'in' : 'empty') + '">' + (r.in || '--:--') + '</span>' +
-          '<span class="arrow">→</span>' +
-          '<span class="tchip ' + (r.out ? 'out' : 'empty') + '">' + (r.out || '--:--') + '</span>' +
-        '</div>' +
-        '<div class="meta">' +
-          '<div>' + dur +
-            (late ? '<span class="tag late">迟</span>' : '') +
-            (early ? '<span class="tag early">早</span>' : '') +
-            (rest ? '<span class="tag rest">休</span>' : '') +
-          '</div>' +
-          (ot > 0 ? '<div class="ot">加班 ' + durationText(ot) + '</div>' : '') +
-        '</div>';
-      li.addEventListener('click', function () { openDay(key); });
-      ul.appendChild(li);
-    });
+    return c;
   }
 
-  function renderAll() {
-    renderClock();
-    renderPunch();
-    renderStats();
-    renderList();
+  /* ---------------- render: 顶部 ---------------- */
+  function renderTop() {
+    var d = new Date();
+    $('dateLine').innerHTML = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] +
+      ' · 现在 <b>' + nowHM() + '</b> · 标准工时 <b>' + state.settings.std + 'h</b>';
+    $('tcDate').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()];
     $('hello').textContent = state.settings.name ? state.settings.name + ' 的考勤' : '个人考勤';
     $('avatar').textContent = state.settings.name ? state.settings.name.slice(0, 1) : '我';
   }
 
-  /* ---------------- punch ---------------- */
-  function punch() {
+  function renderToday() {
     var key = todayKey();
-    var rec = state.records[key] || {};
-    var t = nowHM();
+    var r = state.records[key] || {};
+    $('todayIn').value = r.in || '';
+    $('todayOut').value = r.out || '';
+    renderTodayPreview();
+  }
+  function previewHTML(i, o) {
+    if (!i && !o) return '<span class="muted">填上上下班时间，自动算工时和加班</span>';
+    if (!i || !o) return '<span class="muted">还差一个时间，填齐才会计工时</span>';
+    var m = toMin(o) - toMin(i);
+    if (m < 0) m += 1440;
+    var ot = otMin(m);
+    return '工时 <b>' + durationText(m) + '</b>' +
+      (ot > 0 ? '<span class="otpill big">' + durationText(ot) + '</span>'
+              : '<span class="muted">未超过标准 ' + state.settings.std + 'h</span>');
+  }
+  function renderTodayPreview() {
+    $('todayPreview').innerHTML = previewHTML($('todayIn').value, $('todayOut').value);
+  }
 
-    if (!rec.in) {
-      rec.in = t;
-      rec.out = '';
-      state.records[key] = rec;
-      save();
-      renderAll();
-      var lateMin = toMin(t) - toMin(state.settings.start);
-      toast(lateMin > 0 ? '上班打卡成功，迟到 ' + lateMin + ' 分钟' : '上班打卡成功 ' + t);
-    } else if (!rec.out) {
-      if (toMin(t) < toMin(rec.in)) { toast('下班时间不能早于上班时间'); return; }
-      rec.out = t;
-      state.records[key] = rec;
-      save();
-      renderAll();
-      var m = workMin(rec);
-      var ot = otMin(m);
-      var early = toMin(state.settings.end) - toMin(t);
-      var msg = '下班打卡成功，工时 ' + durationText(m);
-      if (ot > 0) msg += '，加班 ' + durationText(ot);
-      if (early > 0) msg += '，早退 ' + early + ' 分钟';
-      toast(msg);
+  /* ---------------- render: 统计 ---------------- */
+  function renderStats() {
+    var year = state.view === 'year';
+    var s = year ? collect(state.cursor.y, null) : collect(state.cursor.y, state.cursor.m);
+    var avg = s.full ? Math.round(s.total / s.full) : 0;
+
+    $('stDays').innerHTML = s.days + '<small>天</small>';
+    $('stLate').innerHTML = s.late + '<small>次</small>';
+    $('stEarly').innerHTML = s.early + '<small>次</small>';
+    $('stAvg').innerHTML = (avg / 60).toFixed(1) + '<small>h</small>';
+    $('stOT').innerHTML = (s.ot / 60).toFixed(1) + '<small>h</small>';
+
+    if (year) {
+      $('statsScope').textContent = state.cursor.y + ' 年全年';
+      var should = 0;
+      for (var m = 0; m < 12; m++) should += shouldAttend(state.cursor.y, m);
+      $('statsShould').textContent = '应出勤 ' + should + ' 天';
     } else {
-      toast('今天已经打满啦，点记录可修改');
+      $('statsScope').textContent = state.cursor.y + ' 年 ' + (state.cursor.m + 1) + ' 月';
+      $('statsShould').textContent = '应出勤 ' + shouldAttend(state.cursor.y, state.cursor.m) + ' 天';
     }
+  }
+
+  /* ---------------- render: 月视图 ---------------- */
+  function renderMonth() {
+    var y = state.cursor.y, m = state.cursor.m;
+    var last = daysInMonth(y, m);
+    var todayK = todayKey();
+    var ul = $('recordList');
+    ul.innerHTML = '';
+
+    // 只列到今天为止的日子（未来的日子不会有记录），从近到远排
+    var order = [];
+    for (var d = last; d >= 1; d--) {
+      if (keyOf(y, m, d) > todayK) continue;
+      order.push(d);
+    }
+
+    if (!order.length) {
+      ul.innerHTML = '<li class="empty-tip">这个月还没开始</li>';
+      $('listTitle').textContent = (m + 1) + ' 月记录';
+      return;
+    }
+
+    order.forEach(function (d) {
+        var key = keyOf(y, m, d);
+        var r = state.records[key] || {};
+        var has = !!(r.in || r.out);
+        var date = new Date(y, m, d);
+        var rest = date.getDay() === 0 || date.getDay() === 6;
+        var futureDay = key > todayK;
+        var late = r.in && toMin(r.in) > toMin(state.settings.start);
+        var early = r.out && toMin(r.out) < toMin(state.settings.end);
+        var w = workMin(r);
+        var ot = otMin(w);
+
+        var li = document.createElement('li');
+        li.className = 'rec' + (has ? '' : ' none') + (futureDay ? ' future' : '');
+        li.innerHTML =
+          '<div class="d"><div class="dd">' + d + '</div><div class="ww">' + WEEK[date.getDay()] + '</div></div>' +
+          '<div class="times">' +
+            (has
+              ? '<span class="tchip in">' + (r.in || '--:--') + '</span><span class="arrow">→</span>' +
+                '<span class="tchip out">' + (r.out || '--:--') + '</span>'
+              : '<span class="tchip empty">未记录</span>') +
+          '</div>' +
+          '<div class="meta">' +
+            '<div class="dur">' + (w != null ? durationText(w) : '—') +
+              (late ? '<span class="tag late">迟</span>' : '') +
+              (early ? '<span class="tag early">早</span>' : '') +
+              (rest ? '<span class="tag rest">休</span>' : '') +
+            '</div>' +
+            (ot > 0 ? '<span class="otpill">' + durationText(ot) + '</span>' : '') +
+          '</div>';
+        li.addEventListener('click', function () { openDay(key); });
+        ul.appendChild(li);
+    });
+
+    $('listTitle').textContent = (m + 1) + ' 月记录 · 点任意一天可改时间';
+  }
+
+  /* ---------------- render: 年视图 ---------------- */
+  function renderYear() {
+    var y = state.cursor.y;
+    var grid = $('yearGrid');
+    grid.innerHTML = '';
+    var now = new Date();
+
+    for (var m = 0; m < 12; m++) {
+      (function (m) {
+        var s = collect(y, m);
+        var btn = document.createElement('button');
+        var isCur = (y === now.getFullYear() && m === now.getMonth());
+        btn.className = 'ym' + (isCur ? ' cur' : '') + (s.days ? '' : ' none');
+        btn.innerHTML =
+          '<div class="ym-m">' + (m + 1) + ' 月</div>' +
+          '<div class="ym-row"><span>出勤</span><b>' + s.days + ' 天</b></div>' +
+          '<div class="ym-row"><span>工时</span><b>' + (s.total ? hoursText(s.total) : '—') + '</b></div>' +
+          (s.ot > 0 ? '<span class="otpill">' + hoursText(s.ot) + '</span>' : '<div class="ym-none">无加班</div>');
+        btn.addEventListener('click', function () {
+          state.cursor = { y: y, m: m };
+          state.view = 'month';
+          renderAll();
+        });
+        grid.appendChild(btn);
+      })(m);
+    }
+    $('listTitle').textContent = y + ' 年各月汇总 · 点月份看明细';
+  }
+
+  function renderView() {
+    var year = state.view === 'year';
+    $('monthCard').style.display = year ? 'none' : '';
+    $('yearGrid').style.display = year ? '' : 'none';
+    $('periodLabel').textContent = year ? state.cursor.y + ' 年' : state.cursor.y + '年' + (state.cursor.m + 1) + '月';
+    var segs = $('segView').querySelectorAll('.seg-btn');
+    for (var i = 0; i < segs.length; i++) {
+      segs[i].classList.toggle('on', segs[i].getAttribute('data-view') === state.view);
+    }
+    $('btnToday').style.visibility = (year ? isCurrentYear() : isCurrentMonth()) ? 'hidden' : 'visible';
+    if (year) renderYear(); else renderMonth();
+  }
+
+  function renderAll() {
+    renderTop();
+    renderToday();
+    renderStats();
+    renderView();
   }
 
   /* ---------------- sheets ---------------- */
@@ -569,24 +706,15 @@
 
   var editingKey = null;
   function renderDayPreview() {
-    var i = $('dayIn').value, o = $('dayOut').value;
-    var el = $('dayPreview');
-    if (!i || !o) {
-      el.textContent = '填齐上下班时间后，这里会显示当天工时和加班';
-      return;
-    }
-    var m = toMin(o) - toMin(i);
-    if (m < 0) m += 1440;
-    var ot = otMin(m);
-    el.innerHTML = '工时 <b>' + durationText(m) + '</b>' +
-      (ot > 0 ? ' · 加班 <b>' + durationText(ot) + '</b>' : ' · 未超过标准工时 ' + state.settings.std + 'h');
+    $('dayPreview').innerHTML = previewHTML($('dayIn').value, $('dayOut').value);
   }
   function openDay(key) {
     editingKey = key;
     var r = state.records[key] || {};
     var p = key.split('-');
-    $('dayTitle').textContent = (+p[1]) + ' 月 ' + (+p[2]) + ' 日 · ' + WEEK[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
-    $('daySub').textContent = r.in || r.out ? '点时间可修改，留空表示没有该次打卡' : '这天还没有记录，可补卡';
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    $('dayTitle').textContent = (+p[1]) + ' 月 ' + (+p[2]) + ' 日 · ' + WEEK[d.getDay()];
+    $('daySub').textContent = r.in || r.out ? '改时间后点保存' : '这天还没记录，填上时间即可';
     $('dayIn').value = r.in || '';
     $('dayOut').value = r.out || '';
     renderDayPreview();
@@ -613,7 +741,7 @@
     });
 
     var csv = '\ufeff' + lines.join('\r\n');
-    var name = '考勤记录_' + monthPrefix() + '.csv';
+    var name = '考勤记录_全部.csv';
 
     try {
       var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -626,7 +754,6 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
       toast('已导出 ' + name);
     } catch (e) {
-      // 微信内置浏览器可能禁用下载，降级为复制
       var ta = document.createElement('textarea');
       ta.value = csv;
       ta.style.position = 'fixed';
@@ -643,34 +770,77 @@
   /* ---------------- demo data ---------------- */
   function seedDemo() {
     var now = new Date();
-    var y = now.getFullYear(), mo = now.getMonth();
+    var y = now.getFullYear();
     var demo = {};
-    for (var i = 1; i <= now.getDate(); i++) {
-      var d = new Date(y, mo, i);
-      var w = d.getDay();
-      if (w === 0 || w === 6) continue;
-      if (Math.random() < 0.08) continue; // 偶尔漏卡
-      var lateMin = Math.random() < 0.18 ? Math.floor(Math.random() * 22) + 3 : -Math.floor(Math.random() * 14) - 1;
-      var inMin = 9 * 60 + lateMin;
-      var outMin = 18 * 60 + (Math.random() < 0.16 ? -Math.floor(Math.random() * 26) - 4 : Math.floor(Math.random() * 70) + 6);
-      demo[todayKey(d)] = {
-        in: pad(Math.floor(inMin / 60)) + ':' + pad(inMin % 60),
-        out: pad(Math.floor(outMin / 60)) + ':' + pad(outMin % 60)
-      };
+    for (var m = 0; m <= now.getMonth(); m++) {
+      var last = (m === now.getMonth()) ? now.getDate() : daysInMonth(y, m);
+      for (var i = 1; i <= last; i++) {
+        var d = new Date(y, m, i);
+        var w = d.getDay();
+        if (w === 0 || w === 6) continue;
+        if (Math.random() < 0.06) continue;
+        var inMin = 11 * 60 + (Math.random() < 0.18 ? Math.floor(Math.random() * 25) + 3 : -Math.floor(Math.random() * 14) - 1);
+        var outMin = 13 * 60 + (Math.random() < 0.5 ? Math.floor(Math.random() * 95) + 5 : -Math.floor(Math.random() * 20));
+        demo[keyOf(y, m, i)] = {
+          in: pad(Math.floor(inMin / 60)) + ':' + pad(inMin % 60),
+          out: pad(Math.floor(outMin / 60)) + ':' + pad(outMin % 60)
+        };
+      }
     }
     state.records = demo;
+    resetCursor();
     save();
     renderAll();
     closeSheets();
-    toast('已生成演示数据');
+    toast('已生成全年演示数据');
   }
 
   /* ---------------- events ---------------- */
-  $('punchBtn').addEventListener('click', punch);
   $('mask').addEventListener('click', closeSheets);
   $('btnExport').addEventListener('click', exportCSV);
   $('dayIn').addEventListener('input', renderDayPreview);
   $('dayOut').addEventListener('input', renderDayPreview);
+  $('todayIn').addEventListener('input', renderTodayPreview);
+  $('todayOut').addEventListener('input', renderTodayPreview);
+
+  $('btnSaveToday').addEventListener('click', function () {
+    var i = $('todayIn').value, o = $('todayOut').value;
+    if (i && o && toMin(o) <= toMin(i)) { toast('下班时间要晚于上班时间'); return; }
+    var key = todayKey();
+    if (!i && !o) {
+      delete state.records[key];
+      save(); renderAll();
+      toast('今天没有记录');
+      return;
+    }
+    state.records[key] = { in: i || '', out: o || '' };
+    save();
+    renderAll();
+    var w = workMin(state.records[key]);
+    var ot = otMin(w);
+    toast(w != null ? ('已保存，工时 ' + durationText(w) + (ot > 0 ? '，加班 ' + durationText(ot) : '')) : '已保存');
+  });
+
+  $('segView').addEventListener('click', function (e) {
+    var v = e.target.getAttribute && e.target.getAttribute('data-view');
+    if (!v) return;
+    state.view = v;
+    renderAll();
+  });
+  $('btnPrev').addEventListener('click', function () {
+    if (state.view === 'year') { state.cursor.y--; }
+    else { state.cursor.m--; if (state.cursor.m < 0) { state.cursor.m = 11; state.cursor.y--; } }
+    renderAll();
+  });
+  $('btnNext').addEventListener('click', function () {
+    if (state.view === 'year') { state.cursor.y++; }
+    else { state.cursor.m++; if (state.cursor.m > 11) { state.cursor.m = 0; state.cursor.y++; } }
+    renderAll();
+  });
+  $('btnToday').addEventListener('click', function () {
+    resetCursor();
+    renderAll();
+  });
 
   $('btnSettings').addEventListener('click', function () {
     $('inpName').value = state.settings.name || '';
@@ -734,13 +904,9 @@
 
   /* ---------------- boot ---------------- */
   load();
+  resetCursor();
   renderAll();
-  setInterval(function () {
-    renderClock();
-    var key = todayKey();
-    var rec = state.records[key];
-    if (rec && rec.in && !rec.out) updateWorkDur(rec.in, null);
-  }, 1000);
+  setInterval(renderTop, 1000);
 })();
 </script>
 </body>
