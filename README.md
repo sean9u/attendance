@@ -3,6 +3,14 @@
 给「一个人用」的极简考勤打卡网页。仿钉钉打卡的交互：一个大圆按钮上下班打卡、本月统计、记录列表、补卡、导出 CSV。
 纯前端单文件，零依赖、零后端，手机浏览器 / 微信内置浏览器可直接打开。
 
+## 线上地址（已部署）
+
+**https://attendance-5mo5.onrender.com**
+
+- GitHub 仓库：https://github.com/sean9u/attendance
+- Render 服务：Static Site / Free / 新加坡，名字 `attendance`，已开启 push 自动部署
+- 微信扫码：`qrcode-wechat.png`（用微信扫一扫即可打开，也可以把链接发到「文件传输助手」收藏）
+
 ## 功能
 
 | 功能 | 说明 |
@@ -25,9 +33,10 @@
 
 ```
 02-attendance-web/
-├── index.html      # 全部页面 + 样式 + 逻辑（唯一必需文件）
-├── README.md       # 本说明
-└── preview.png     # 手机端效果预览图（演示数据：标准工时 2 小时）
+├── index.html          # 全部页面 + 样式 + 逻辑（唯一必需文件）
+├── README.md           # 本说明
+├── preview.png         # 手机端效果预览图（演示数据：标准工时 2 小时）
+└── qrcode-wechat.png   # 线上地址的二维码，微信扫一扫直接打开
 ```
 
 ## 本地预览
@@ -43,14 +52,16 @@ python -m http.server 8080
 
 ## 免费部署
 
-### 方案 A：直接复用你现有的 Render + GitHub（推荐）
+### 方案 A：直接复用你现有的 Render + GitHub（已按此部署完成）
 
-你已经有 GitHub 账号 `sean9u` 和 Render 账号（GitHub 登录、Free 计划、新加坡节点），流程和十三水那次一样：
+下面这套就是这次实际用的步骤（GitHub 账号 `sean9u`、Render 用 GitHub 登录、Free 计划、新加坡节点）：
 
-1. 在 GitHub 新建一个仓库，例如 `sean9u/attendance`，把 `index.html` 传上去（仓库根目录）。
+1. 在 GitHub 新建仓库 `sean9u/attendance`，把 `index.html`、`README.md` 传到仓库根目录。
 2. 打开 dashboard.render.com → New + → **Static Site** → 选这个仓库。
-3. Build Command 留空，Publish Directory 填 `.`，点 Create。
-4. 一两分钟后拿到 `https://attendance-xxxx.onrender.com`，微信里直接打开。
+3. Build Command 留空，Publish Directory 填 `.`，点 Deploy Static Site。
+4. 一两分钟后拿到 `https://attendance-5mo5.onrender.com`，微信里直接打开。
+
+之后改页面只要把新的 `index.html` 传到 GitHub（Add file → Upload files → Commit），Render 会自动重新部署，不用再动 Render。
 
 为什么选 Static Site 而不是 Web Service：Static Site 是纯静态托管，**免费且不休眠**，打开永远秒开；Web Service 免费实例 15 分钟没人访问就休眠，下次打开要等 30–60 秒唤醒。考勤页是纯前端，不需要后端进程。
 
