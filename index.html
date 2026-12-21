@@ -280,6 +280,20 @@
   }
   .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1);}
 
+  /* ---------- 云端同步 ---------- */
+  .sync-tag{
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:11px;line-height:1;padding:4px 7px;border-radius:999px;
+    background:rgba(255,255,255,.18);color:#fff;margin-left:2px;white-space:nowrap;
+  }
+  .sync-tag.ok{background:rgba(18,183,106,.42);}
+  .sync-tag.bad{background:rgba(240,68,56,.5);}
+  .bk .field{padding:10px 0;}
+  .bk .field input[type=email],.bk .field input[type=password]{
+    border:0;background:#f4f6fa;border-radius:9px;padding:7px 10px;font-size:16px;
+    color:var(--ink);font-family:inherit;text-align:right;outline:none;width:180px;
+  }
+
   /* ---------- 小屏手机（≤360px）适配 ---------- */
   @media (max-width:360px){
     .hero{padding-left:12px;padding-right:12px;}
@@ -315,6 +329,7 @@
     <div class="who">
       <span class="avatar" id="avatar">我</span>
       <span id="hello">个人考勤</span>
+      <span class="sync-tag" id="cloudTag" style="display:none">☁ 未登录</span>
     </div>
     <button class="icon-btn" id="btnSettings" aria-label="设置">⚙</button>
   </div>
@@ -389,7 +404,7 @@
 <div class="sheet" id="sheetSettings">
   <div class="grab"></div>
   <h3>考勤设置</h3>
-  <div class="sub">仅保存在本机浏览器，不上传任何服务器</div>
+  <div class="sub">本机保存 + 可选云端同步（只有你自己的账号能读）</div>
   <div class="field"><label>我的名字</label><input type="text" id="inpName" placeholder="选填" maxlength="8" /></div>
   <div class="field"><label>上班时间</label><input type="time" id="inpStart" value="09:00" /></div>
   <div class="field"><label>下班时间</label><input type="time" id="inpEnd" value="18:00" /></div>
@@ -398,6 +413,25 @@
   <button class="btn-ghost" id="btnTestData">生成演示数据</button>
   <button class="btn-ghost btn-danger" id="btnClear">清空全部记录</button>
 
+  <div class="bk" id="syncBox">
+    <div class="bk-title">云端同步</div>
+    <div class="bk-sub" id="syncInfo">未登录 · 只存在本机</div>
+    <div id="syncLoginBox">
+      <div class="field"><label>邮箱</label><input type="email" id="sbEmail" placeholder="注册用邮箱" autocomplete="username" /></div>
+      <div class="field"><label>密码</label><input type="password" id="sbPass" placeholder="至少 6 位" autocomplete="current-password" /></div>
+      <button class="btn-primary" id="btnLogin">登录</button>
+      <button class="btn-ghost" id="btnSignup">注册新账号</button>
+    </div>
+    <div id="syncAuthedBox" style="display:none">
+      <button class="btn-primary" id="btnSyncNow">立即同步</button>
+      <button class="btn-ghost" id="btnLogout">退出登录</button>
+    </div>
+    <div class="hint">
+      登录后数据会自动同步到云端（Supabase 免费项目），换手机、清缓存都能拉回来。<br />
+      新增或修改一条记录，几秒后自动上传；别人的账号看不到你的数据。
+    </div>
+  </div>
+
   <div class="bk">
     <div class="bk-title">数据备份</div>
     <div class="bk-sub" id="bkInfo">还没有备份过</div>
@@ -405,7 +439,7 @@
     <button class="btn-ghost" id="btnCopyJson">复制备份内容</button>
     <button class="btn-ghost" id="btnOpenRestore">从备份恢复</button>
     <div class="hint" style="margin-top:10px">
-      数据只存在这台手机的浏览器里，清理微信缓存、换手机、换浏览器都会丢。<br />
+      没登录云端时数据只存在这台设备的浏览器里，清理缓存、换浏览器都会丢。<br />
       微信里不能下载文件时，用「复制备份内容」，再粘贴到微信收藏或文件传输助手保存。<br />
       丢了数据就把备份内容粘贴回「从备份恢复」，同一天的记录以备份为准，其余记录保留。
     </div>
@@ -451,8 +485,8 @@
   var STORE_KEY = 'attendance.v1';
 
   var state = {
-    settings: { name: '', start: '09:00', end: '18:00', std: 8, lastBackup: '' },
-    records: {},            // 'YYYY-MM-DD': { in: 'HH:MM', out: 'HH:MM' }
+    settings: { name: '', start: '09:00', end: '18:00', std: 8, lastBackup: '', ts: 0 },
+    records: {},            // 'YYYY-MM-DD': { in: 'HH:MM', out: 'HH:MM', ts: 毫秒 }；删除记 { ts, del:1 }
     view: 'month',          // 'month' | 'year'
     cursor: null            // { y: 2026, m: 11 }  m 从 0 开始
   };
@@ -506,6 +540,8 @@
       var std = parseFloat(data.settings.std);
       state.settings.std = (std > 0 && std <= 24) ? std : 8;
       state.settings.lastBackup = data.settings.lastBackup || '';
+      var ts = parseInt(data.settings.ts, 10);
+      state.settings.ts = (ts > 0) ? ts : 0;
     }
     state.records = data.records || {};
     return Object.keys(state.records).length;
@@ -527,6 +563,13 @@
       toast('存储失败，可能开启了无痕模式');
     }
     idbPut(str);
+    if (!applyingRemote) scheduleSync();
+  }
+
+  // 取一条有效记录（已删除的墓碑不算）
+  function rec(k) {
+    var r = state.records[k];
+    return (r && !r.del) ? r : null;
   }
 
   /* ---------------- helpers ---------------- */
@@ -590,7 +633,8 @@
     var pre = m == null ? y + '-' : y + '-' + pad(m + 1) + '-';
     Object.keys(state.records).forEach(function (k) {
       if (k.indexOf(pre) !== 0) return;
-      var r = state.records[k] || {};
+      var r = rec(k);
+      if (!r) return;
       if (r.in) {
         out.days++;
         if (toMin(r.in) > toMin(state.settings.start)) out.late++;
@@ -631,7 +675,7 @@
 
   function renderToday() {
     var key = todayKey();
-    var r = state.records[key] || {};
+    var r = rec(key) || {};
     $('todayIn').value = r.in || '';
     $('todayOut').value = r.out || '';
     renderTodayPreview();
@@ -696,7 +740,7 @@
 
     order.forEach(function (d) {
         var key = keyOf(y, m, d);
-        var r = state.records[key] || {};
+        var r = rec(key) || {};
         var has = !!(r.in || r.out);
         var date = new Date(y, m, d);
         var rest = date.getDay() === 0 || date.getDay() === 6;
@@ -797,7 +841,7 @@
   }
   function openDay(key) {
     editingKey = key;
-    var r = state.records[key] || {};
+    var r = rec(key) || {};
     var p = key.split('-');
     var d = new Date(+p[0], +p[1] - 1, +p[2]);
     $('dayTitle').textContent = (+p[1]) + ' 月 ' + (+p[2]) + ' 日 · ' + WEEK[d.getDay()];
@@ -814,7 +858,8 @@
     if (!keys.length) { toast('还没有记录可以导出'); return; }
     var lines = ['日期,星期,上班,下班,工时(小时),标准工时(小时),加班(小时),状态'];
     keys.forEach(function (k) {
-      var r = state.records[k] || {};
+      var r = rec(k);
+      if (!r) return;
       var p = k.split('-');
       var d = new Date(+p[0], +p[1] - 1, +p[2]);
       var m = workMin(r);
@@ -953,7 +998,8 @@
       var r = data.records[k] || {};
       var i = (typeof r.in === 'string' && /^\d{2}:\d{2}$/.test(r.in)) ? r.in : '';
       var o = (typeof r.out === 'string' && /^\d{2}:\d{2}$/.test(r.out)) ? r.out : '';
-      if (i || o) out[k] = { in: i, out: o };
+      var ts = parseInt(r.ts, 10);
+      if (i || o) out[k] = { in: i, out: o, ts: (ts > 0 ? ts : 0) };
     });
     return { settings: data.settings || null, records: out };
   }
@@ -979,11 +1025,256 @@
       '<br />恢复后共 <b>' + Object.keys(merged).length + '</b> 条，现有记录不会被删掉';
   }
 
+  /* ---------------- 云端同步（Supabase） ---------------- */
+  var SB_URL = 'https://onbhqslvxnyiyensuhem.supabase.co';
+  var SB_KEY = 'sb_publishable_WxiFnqglFWcKvBkOgBJAMw_zR5ocvaz';
+  var SESS_KEY = 'attendance.session';
+  var session = null;
+  var syncing = false, syncTimer = null, applyingRemote = false;
+  var lastSyncAt = 0;
+
+  function sessLoad() {
+    try { session = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); } catch (e) { session = null; }
+    if (session && !session.access_token) session = null;
+  }
+  function sessSave() {
+    try {
+      if (session) localStorage.setItem(SESS_KEY, JSON.stringify(session));
+      else localStorage.removeItem(SESS_KEY);
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function authPost(path, body) {
+    return fetch(SB_URL + '/auth/v1/' + path, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) { j = {}; }
+        return { ok: r.ok, status: r.status, j: j || {} };
+      });
+    });
+  }
+
+  function applySession(j) {
+    session = {
+      access_token: j.access_token,
+      refresh_token: j.refresh_token || (session && session.refresh_token) || '',
+      expires_at: Date.now() + ((j.expires_in || 3600) * 1000) - 120000,
+      email: (j.user && j.user.email) || (session && session.email) || '',
+      uid: (j.user && j.user.id) || (session && session.uid) || ''
+    };
+    sessSave();
+  }
+
+  function ensureToken() {
+    if (!session || !session.access_token) return Promise.reject(new Error('未登录'));
+    if (Date.now() < session.expires_at) return Promise.resolve(session.access_token);
+    return authPost('token?grant_type=refresh_token', { refresh_token: session.refresh_token }).then(function (res) {
+      if (res.ok && res.j.access_token) { applySession(res.j); return res.j.access_token; }
+      session = null; sessSave(); renderSyncUI();
+      throw new Error('登录已过期，请重新登录');
+    });
+  }
+
+  function restFetch(path, opt) {
+    opt = opt || {};
+    return ensureToken().then(function (tok) {
+      var h = { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' };
+      if (opt.prefer) h.Prefer = opt.prefer;
+      return fetch(SB_URL + '/rest/v1/' + path, {
+        method: opt.method || 'GET',
+        headers: h,
+        body: (opt.body === undefined) ? undefined : JSON.stringify(opt.body)
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = JSON.parse(t); } catch (e) { j = null; }
+          if (!r.ok) {
+            var msg = (j && (j.message || j.msg || j.hint)) || ('HTTP ' + r.status);
+            throw new Error(msg);
+          }
+          return j;
+        });
+      });
+    });
+  }
+
+  function rowOf(k, r) {
+    return {
+      user_id: session.uid,
+      date_key: k,
+      in_time: r.del ? null : (r.in || null),
+      out_time: r.del ? null : (r.out || null),
+      is_deleted: !!r.del,
+      updated_at: Math.round(r.ts || Date.now())
+    };
+  }
+
+  function setSyncState(s, ts) {
+    var tag = $('cloudTag'), info = $('syncInfo');
+    if (!session) {
+      if (tag) tag.style.display = 'none';
+      if (info) info.textContent = '未登录 · 只存在本机';
+      return;
+    }
+    if (tag) {
+      tag.style.display = '';
+      tag.className = 'sync-tag ' + (s === 'ok' ? 'ok' : s === 'bad' ? 'bad' : 'wait');
+      tag.textContent = s === 'syncing' ? '☁ 同步中' : (s === 'bad' ? '☁ 离线' : '☁ 已同步');
+    }
+    if (info) {
+      var when = ts ? (' · ' + new Date(ts).toTimeString().slice(0, 5)) : '';
+      info.textContent = session.email +
+        (s === 'syncing' ? ' · 正在同步…' : (s === 'bad' ? ' · 同步失败，已存本机' : ' · 已同步' + when));
+    }
+  }
+
+  function renderSyncUI() {
+    var logged = !!session;
+    if ($('syncLoginBox')) $('syncLoginBox').style.display = logged ? 'none' : '';
+    if ($('syncAuthedBox')) $('syncAuthedBox').style.display = logged ? '' : 'none';
+    setSyncState(logged ? (lastSyncAt ? 'ok' : 'syncing') : '', lastSyncAt);
+  }
+
+  function scheduleSync() {
+    if (!session) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { syncNow(false); }, 1200);
+  }
+
+  function syncNow(manual) {
+    if (!session) { if (manual) toast('先登录云端账号'); return; }
+    if (syncing) return;
+    syncing = true;
+    setSyncState('syncing');
+
+    var pushKeys = [];
+    restFetch('attendance_records?select=date_key,in_time,out_time,is_deleted,updated_at&limit=10000')
+      .then(function (rows) {
+        var remote = {};
+        (rows || []).forEach(function (r) {
+          remote[r.date_key] = {
+            in: r.in_time || '', out: r.out_time || '',
+            ts: Number(r.updated_at) || 0, del: r.is_deleted ? 1 : 0
+          };
+        });
+        var all = {};
+        Object.keys(state.records).forEach(function (k) { all[k] = 1; });
+        Object.keys(remote).forEach(function (k) { all[k] = 1; });
+
+        applyingRemote = true;
+        Object.keys(all).forEach(function (k) {
+          var L = state.records[k], R = remote[k];
+          var lt = L ? Number(L.ts || 0) : -1;
+          var rt = R ? Number(R.ts || 0) : -1;
+          if (lt >= rt && lt >= 0) {
+            if (!L.ts) L.ts = Date.now();
+            pushKeys.push(k);
+          } else if (R && rt > lt) {
+            state.records[k] = R;
+          }
+        });
+        applyingRemote = false;
+
+        return restFetch('attendance_settings?select=name,start_time,end_time,std_hours,updated_at&limit=1')
+          .then(function (srows) {
+            var rs = (srows && srows[0]) || null;
+            var localTs = Number(state.settings.ts || 0);
+            var remoteTs = rs ? Number(rs.updated_at || 0) : -1;
+            var pushSettings = false;
+            if (rs && remoteTs > localTs) {
+              state.settings.name = rs.name || '';
+              if (rs.start_time) state.settings.start = rs.start_time;
+              if (rs.end_time) state.settings.end = rs.end_time;
+              var std = parseFloat(rs.std_hours);
+              if (std > 0 && std <= 24) state.settings.std = std;
+              state.settings.ts = remoteTs;
+            } else if (localTs >= remoteTs) {
+              pushSettings = true;
+              if (!state.settings.ts) state.settings.ts = Date.now();
+            }
+            return pushSettings;
+          });
+      })
+      .then(function (pushSettings) {
+        var jobs = [];
+        if (pushKeys.length) {
+          jobs.push(restFetch('attendance_records?on_conflict=user_id,date_key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: pushKeys.map(function (k) { return rowOf(k, state.records[k]); })
+          }));
+        }
+        if (pushSettings) {
+          jobs.push(restFetch('attendance_settings?on_conflict=user_id', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: [{
+              user_id: session.uid,
+              name: state.settings.name || '',
+              start_time: state.settings.start,
+              end_time: state.settings.end,
+              std_hours: state.settings.std,
+              updated_at: Math.round(state.settings.ts || Date.now())
+            }]
+          }));
+        }
+        return Promise.all(jobs);
+      })
+      .then(function () {
+        syncing = false;
+        lastSyncAt = Date.now();
+        applyingRemote = true; save(); applyingRemote = false;
+        renderAll();
+        setSyncState('ok', lastSyncAt);
+        if (manual) toast('已同步到云端');
+      })
+      .catch(function (err) {
+        syncing = false;
+        setSyncState('bad');
+        if (manual || err.message === '登录已过期，请重新登录') toast('同步失败：' + err.message);
+      });
+  }
+
+  function doAuth(signup) {
+    var email = ($('sbEmail').value || '').trim();
+    var pass = $('sbPass').value || '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('邮箱格式不对'); return; }
+    if (pass.length < 6) { toast('密码至少 6 位'); return; }
+    $('syncInfo').textContent = signup ? '正在注册…' : '正在登录…';
+    authPost(signup ? 'signup' : 'token?grant_type=password', { email: email, password: pass })
+      .then(function (res) {
+        if (res.ok && res.j.access_token) {
+          applySession(res.j);
+          $('sbPass').value = '';
+          renderSyncUI();
+          toast(signup ? '注册成功，正在同步' : '登录成功，正在同步');
+          syncNow(false);
+          return;
+        }
+        var msg = res.j.msg || res.j.message || res.j.error_description || '操作没有成功';
+        if (/already registered/i.test(msg)) msg = '这个邮箱注册过了，直接点「登录」';
+        else if (/Invalid login credentials/i.test(msg)) msg = '邮箱或密码不对';
+        else if (/Email not confirmed/i.test(msg)) msg = '邮箱还没验证，先点邮件里的确认链接';
+        else if (res.ok) msg = '注册成功，去邮箱点确认链接后再登录';
+        $('syncInfo').textContent = '未登录 · ' + msg;
+        toast(msg);
+      })
+      .catch(function () {
+        $('syncInfo').textContent = '未登录 · 网络不通';
+        toast('网络不通，稍后再试');
+      });
+  }
+
   /* ---------------- demo data ---------------- */
   function seedDemo() {
     var now = new Date();
     var y = now.getFullYear();
     var demo = {};
+    var nowTs = Date.now();
     for (var m = 0; m <= now.getMonth(); m++) {
       var last = (m === now.getMonth()) ? now.getDate() : daysInMonth(y, m);
       for (var i = 1; i <= last; i++) {
@@ -995,7 +1286,8 @@
         var outMin = 13 * 60 + (Math.random() < 0.5 ? Math.floor(Math.random() * 95) + 5 : -Math.floor(Math.random() * 20));
         demo[keyOf(y, m, i)] = {
           in: pad(Math.floor(inMin / 60)) + ':' + pad(inMin % 60),
-          out: pad(Math.floor(outMin / 60)) + ':' + pad(outMin % 60)
+          out: pad(Math.floor(outMin / 60)) + ':' + pad(outMin % 60),
+          ts: nowTs++
         };
       }
     }
@@ -1020,12 +1312,11 @@
     if (i && o && toMin(o) <= toMin(i)) { toast('下班时间要晚于上班时间'); return; }
     var key = todayKey();
     if (!i && !o) {
-      delete state.records[key];
-      save(); renderAll();
+      if (state.records[key]) { state.records[key] = { ts: Date.now(), del: 1 }; save(); renderAll(); }
       toast('今天没有记录');
       return;
     }
-    state.records[key] = { in: i || '', out: o || '' };
+    state.records[key] = { in: i || '', out: o || '', ts: Date.now() };
     save();
     renderAll();
     var w = workMin(state.records[key]);
@@ -1059,6 +1350,7 @@
     $('inpStart').value = state.settings.start;
     $('inpEnd').value = state.settings.end;
     $('inpStd').value = state.settings.std;
+    renderSyncUI();
     openSheet('sheetSettings');
   });
 
@@ -1072,6 +1364,7 @@
     state.settings.end = e;
     state.settings.std = Math.round(std * 10) / 10;
     state.settings.name = ($('inpName').value || '').trim();
+    state.settings.ts = Date.now();
     save();
     renderAll();
     closeSheets();
@@ -1082,7 +1375,8 @@
 
   $('btnClear').addEventListener('click', function () {
     if (!confirm('确定清空全部考勤记录吗？此操作不可恢复。')) return;
-    state.records = {};
+    var now = Date.now();
+    Object.keys(state.records).forEach(function (k) { state.records[k] = { ts: now, del: 1 }; });
     save();
     renderAll();
     closeSheets();
@@ -1094,9 +1388,9 @@
     var i = $('dayIn').value, o = $('dayOut').value;
     if (i && o && toMin(o) <= toMin(i)) { toast('下班时间要晚于上班时间'); return; }
     if (!i && !o) {
-      delete state.records[editingKey];
+      if (state.records[editingKey]) state.records[editingKey] = { ts: Date.now(), del: 1 };
     } else {
-      state.records[editingKey] = { in: i || '', out: o || '' };
+      state.records[editingKey] = { in: i || '', out: o || '', ts: Date.now() };
     }
     save();
     renderAll();
@@ -1107,11 +1401,20 @@
   $('btnDelDay').addEventListener('click', function () {
     if (!editingKey) return;
     if (!confirm('删除这天的记录？')) return;
-    delete state.records[editingKey];
+    state.records[editingKey] = { ts: Date.now(), del: 1 };
     save();
     renderAll();
     closeSheets();
     toast('已删除');
+  });
+
+  /* ---------------- 云端同步事件 ---------------- */
+  $('btnLogin').addEventListener('click', function () { doAuth(false); });
+  $('btnSignup').addEventListener('click', function () { doAuth(true); });
+  $('btnSyncNow').addEventListener('click', function () { syncNow(true); });
+  $('btnLogout').addEventListener('click', function () {
+    session = null; lastSyncAt = 0; sessSave(); renderSyncUI();
+    toast('已退出云端账号，本机数据还在');
   });
 
   /* ---------------- 备份 / 恢复 ---------------- */
@@ -1126,6 +1429,7 @@
     $('inpStart').value = state.settings.start;
     $('inpEnd').value = state.settings.end;
     $('inpStd').value = state.settings.std;
+    renderSyncUI();
     openSheet('sheetSettings');
   });
   $('restoreText').addEventListener('input', renderRestorePreview);
@@ -1147,13 +1451,18 @@
     var b = parseBackup($('restoreText').value.trim());
     if (!b) { toast('备份内容无效，请检查是否复制完整'); return; }
     var n = 0;
-    Object.keys(b.records).forEach(function (k) { state.records[k] = b.records[k]; n++; });
+    Object.keys(b.records).forEach(function (k) {
+      var r = b.records[k];
+      state.records[k] = { in: r.in, out: r.out, ts: r.ts || Date.now() };
+      n++;
+    });
     if (b.settings) {
       if (b.settings.start) state.settings.start = b.settings.start;
       if (b.settings.end) state.settings.end = b.settings.end;
       var std = parseFloat(b.settings.std);
       if (std > 0 && std <= 24) state.settings.std = std;
       if (b.settings.name) state.settings.name = b.settings.name;
+      state.settings.ts = Date.now();
     }
     save();
     resetCursor();
@@ -1165,6 +1474,8 @@
   /* ---------------- boot ---------------- */
   var hadLocal = load();
   resetCursor();
+  sessLoad();
+  renderSyncUI();
   renderAll();
 
   // localStorage 空了但 IndexedDB 还在 → 自动找回
@@ -1180,6 +1491,15 @@
       toast('已从本机备份找回 ' + n + ' 条记录');
     });
   }
+
+  // 登录状态存在 → 打开页面先跟云端对一次
+  if (session) {
+    setTimeout(function () { syncNow(false); }, 700);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && session) syncNow(false);
+  });
+  window.addEventListener('online', function () { if (session) syncNow(false); });
 
   setInterval(renderTop, 1000);
 })();
