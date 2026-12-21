@@ -250,6 +250,22 @@
   }
   .btn-danger{color:var(--red);background:rgba(240,68,56,.08);}
   .hint{font-size:12px;color:var(--ink-3);line-height:1.6;margin-top:14px;}
+  .bk{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);}
+  .bk-title{font-size:14px;font-weight:600;margin-bottom:3px;}
+  .bk-sub{font-size:12px;color:var(--ink-3);margin-bottom:4px;}
+  .bk .btn-ghost{margin-top:8px;}
+  #restoreText{
+    width:100%;height:128px;border:1px solid var(--line);border-radius:10px;padding:10px;
+    font-size:16px;line-height:1.45;font-family:ui-monospace,Menlo,Consolas,monospace;
+    color:var(--ink);background:#f7f9fc;outline:none;resize:vertical;margin-top:4px;
+  }
+  #restorePreview{display:block;line-height:1.7;}
+  .backup-tip{
+    margin:12px 16px 0;background:#fff7e8;border:1px solid #ffd591;border-radius:12px;
+    padding:9px 12px;font-size:12.5px;color:#8a5a00;
+    display:none;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .backup-tip button{font-size:12.5px;color:#b26006;font-weight:600;white-space:nowrap;}
   .day-preview{
     font-size:13px;color:var(--ink-2);background:#f4f6fa;border-radius:10px;
     padding:10px 12px;margin-top:12px;font-variant-numeric:tabular-nums;
@@ -336,6 +352,11 @@
   </div>
 </section>
 
+<div class="backup-tip" id="backupTip">
+  <span>数据只存在这台手机上，建议每周备份一次</span>
+  <button id="btnBackupNow">去备份</button>
+</div>
+
 <section class="section">
   <div class="viewbar">
     <div class="seg" id="segView">
@@ -376,10 +397,23 @@
   <button class="btn-primary" id="btnSaveSettings">保存设置</button>
   <button class="btn-ghost" id="btnTestData">生成演示数据</button>
   <button class="btn-ghost btn-danger" id="btnClear">清空全部记录</button>
+
+  <div class="bk">
+    <div class="bk-title">数据备份</div>
+    <div class="bk-sub" id="bkInfo">还没有备份过</div>
+    <button class="btn-ghost" id="btnExportJson">导出备份文件（.json）</button>
+    <button class="btn-ghost" id="btnCopyJson">复制备份内容</button>
+    <button class="btn-ghost" id="btnOpenRestore">从备份恢复</button>
+    <div class="hint" style="margin-top:10px">
+      数据只存在这台手机的浏览器里，清理微信缓存、换手机、换浏览器都会丢。<br />
+      微信里不能下载文件时，用「复制备份内容」，再粘贴到微信收藏或文件传输助手保存。<br />
+      丢了数据就把备份内容粘贴回「从备份恢复」，同一天的记录以备份为准，其余记录保留。
+    </div>
+  </div>
+
   <div class="hint">
     标准工时：当天实际工时超过这个数的部分算加班。例如设 2 小时，11:00–13:30 就是加班 0.5 小时。<br />
-    迟到 = 上班晚于「上班时间」；早退 = 下班早于「下班时间」。<br />
-    数据存放在浏览器 localStorage，换手机或清理微信缓存会丢失，建议定期「导出 CSV」备份。
+    迟到 = 上班晚于「上班时间」；早退 = 下班早于「下班时间」。
   </div>
 </div>
 
@@ -395,6 +429,19 @@
   <button class="btn-ghost btn-danger" id="btnDelDay">删除这天记录</button>
 </div>
 
+<!-- 备份恢复面板 -->
+<div class="sheet" id="sheetRestore">
+  <div class="grab"></div>
+  <h3>从备份恢复</h3>
+  <div class="sub">把备份内容粘贴到下面，或选择备份文件</div>
+  <textarea id="restoreText" placeholder="在这里粘贴备份内容（以 { 开头的一整段文字）"></textarea>
+  <div class="day-preview" id="restorePreview"></div>
+  <button class="btn-ghost" id="btnPickFile">选择备份文件（.json）</button>
+  <input type="file" id="fileInput" accept=".json,application/json" style="display:none" />
+  <button class="btn-primary" id="btnDoRestore">恢复数据</button>
+  <button class="btn-ghost" id="btnCancelRestore">取消</button>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -404,7 +451,7 @@
   var STORE_KEY = 'attendance.v1';
 
   var state = {
-    settings: { name: '', start: '09:00', end: '18:00', std: 8 },
+    settings: { name: '', start: '09:00', end: '18:00', std: 8, lastBackup: '' },
     records: {},            // 'YYYY-MM-DD': { in: 'HH:MM', out: 'HH:MM' }
     view: 'month',          // 'month' | 'year'
     cursor: null            // { y: 2026, m: 11 }  m 从 0 开始
@@ -415,32 +462,71 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   /* ---------------- storage ---------------- */
+  var IDB_NAME = 'attendance-db', IDB_STORE = 'kv';
+
+  // 第二份本地副本：localStorage 被清掉时，可以从这里自动找回来
+  function idbPut(str) {
+    try {
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = function () {
+        try {
+          var db = req.result;
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(str, STORE_KEY);
+          tx.oncomplete = function () { db.close(); };
+          tx.onerror = function () { db.close(); };
+        } catch (e) { /* 忽略 */ }
+      };
+    } catch (e) { /* 不支持就算了 */ }
+  }
+  function idbGet(cb) {
+    try {
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = function () {
+        try {
+          var db = req.result;
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var q = tx.objectStore(IDB_STORE).get(STORE_KEY);
+          q.onsuccess = function () { db.close(); cb(q.result || null); };
+          q.onerror = function () { db.close(); cb(null); };
+        } catch (e) { cb(null); }
+      };
+      req.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+
+  function applyData(data) {
+    if (!data || typeof data !== 'object') return 0;
+    if (data.settings) {
+      state.settings.name = data.settings.name || '';
+      state.settings.start = data.settings.start || '09:00';
+      state.settings.end = data.settings.end || '18:00';
+      var std = parseFloat(data.settings.std);
+      state.settings.std = (std > 0 && std <= 24) ? std : 8;
+      state.settings.lastBackup = data.settings.lastBackup || '';
+    }
+    state.records = data.records || {};
+    return Object.keys(state.records).length;
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return;
-      var data = JSON.parse(raw);
-      if (data && typeof data === 'object') {
-        if (data.settings) {
-          state.settings.name = data.settings.name || '';
-          state.settings.start = data.settings.start || '09:00';
-          state.settings.end = data.settings.end || '18:00';
-          var std = parseFloat(data.settings.std);
-          state.settings.std = (std > 0 && std <= 24) ? std : 8;
-        }
-        state.records = data.records || {};
-      }
-    } catch (e) { /* 忽略损坏数据 */ }
+      if (!raw) return false;
+      applyData(JSON.parse(raw));
+      return true;
+    } catch (e) { return false; }
   }
   function save() {
+    var str = JSON.stringify({ settings: state.settings, records: state.records });
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({
-        settings: state.settings,
-        records: state.records
-      }));
+      localStorage.setItem(STORE_KEY, str);
     } catch (e) {
       toast('存储失败，可能开启了无痕模式');
     }
+    idbPut(str);
   }
 
   /* ---------------- helpers ---------------- */
@@ -692,6 +778,7 @@
     renderToday();
     renderStats();
     renderView();
+    renderBackupTip();
   }
 
   /* ---------------- sheets ---------------- */
@@ -701,7 +788,7 @@
   }
   function closeSheets() {
     $('mask').classList.remove('on');
-    ['sheetSettings', 'sheetDay'].forEach(function (i) { $(i).classList.remove('on'); });
+    ['sheetSettings', 'sheetDay', 'sheetRestore'].forEach(function (i) { $(i).classList.remove('on'); });
   }
 
   var editingKey = null;
@@ -765,6 +852,131 @@
       document.body.removeChild(ta);
       toast(ok ? '微信内不支持下载，已复制到剪贴板' : '导出失败，建议在浏览器中打开');
     }
+  }
+
+  /* ---------------- 备份 / 恢复 ---------------- */
+  function backupText() {
+    return JSON.stringify({
+      app: 'attendance',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: state.settings,
+      records: state.records
+    });
+  }
+  function markBackup() {
+    state.settings.lastBackup = new Date().toISOString();
+    save();
+    renderBackupTip();
+  }
+  function renderBackupTip() {
+    var tip = $('backupTip');
+    var last = state.settings.lastBackup;
+    var days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : 999;
+    var hasData = Object.keys(state.records).length > 0;
+    tip.style.display = (hasData && days >= 7) ? 'flex' : 'none';
+    var info = $('bkInfo');
+    if (!last) info.textContent = '还没有备份过';
+    else info.textContent = '上次备份：' + last.slice(0, 10) + '（' + (days <= 0 ? '今天' : days + ' 天前') + '）';
+  }
+
+  function exportBackupFile() {
+    var name = '考勤备份_' + todayKey() + '.json';
+    try {
+      var blob = new Blob([backupText()], { type: 'application/json;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      markBackup();
+      toast('已导出 ' + name);
+    } catch (e) {
+      copyBackup();
+    }
+  }
+
+  function copyBackup() {
+    var text = backupText();
+    var ok = false;
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) { ok = false; }
+
+    if (ok) {
+      markBackup();
+      toast('已复制，粘贴到微信收藏或文件传输助手保存');
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        markBackup();
+        toast('已复制，粘贴到微信收藏或文件传输助手保存');
+      }, function () {
+        showBackupText(text);
+      });
+      return;
+    }
+    showBackupText(text);
+  }
+
+  function openRestore() {
+    $('sheetSettings').classList.remove('on');
+    renderRestorePreview();
+    openSheet('sheetRestore');
+  }
+
+  // 复制失败时退一步：把备份内容显示出来，让用户长按全选复制
+  function showBackupText(text) {
+    $('restoreText').value = text;
+    openRestore();
+    toast('长按文本框全选复制');
+  }
+
+  function parseBackup(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return null; }
+    if (!data || typeof data !== 'object') return null;
+    if (!data.records || typeof data.records !== 'object') return null;
+    var out = {};
+    Object.keys(data.records).forEach(function (k) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+      var r = data.records[k] || {};
+      var i = (typeof r.in === 'string' && /^\d{2}:\d{2}$/.test(r.in)) ? r.in : '';
+      var o = (typeof r.out === 'string' && /^\d{2}:\d{2}$/.test(r.out)) ? r.out : '';
+      if (i || o) out[k] = { in: i, out: o };
+    });
+    return { settings: data.settings || null, records: out };
+  }
+
+  function renderRestorePreview() {
+    var text = $('restoreText').value.trim();
+    var el = $('restorePreview');
+    if (!text) {
+      el.innerHTML = '<span class="muted">粘贴备份内容后，这里会显示能恢复多少条记录</span>';
+      return;
+    }
+    var b = parseBackup(text);
+    if (!b) {
+      el.innerHTML = '<span style="color:#b42318">这不是有效的备份内容，可能没复制完整</span>';
+      return;
+    }
+    var keys = Object.keys(b.records).sort();
+    var merged = {};
+    Object.keys(state.records).forEach(function (k) { merged[k] = state.records[k]; });
+    keys.forEach(function (k) { merged[k] = b.records[k]; });
+    el.innerHTML = '备份里有 <b>' + keys.length + '</b> 条记录' +
+      (keys.length ? '（' + keys[0] + ' ~ ' + keys[keys.length - 1] + '）' : '') +
+      '<br />恢复后共 <b>' + Object.keys(merged).length + '</b> 条，现有记录不会被删掉';
   }
 
   /* ---------------- demo data ---------------- */
@@ -902,10 +1114,73 @@
     toast('已删除');
   });
 
+  /* ---------------- 备份 / 恢复 ---------------- */
+  $('btnExportJson').addEventListener('click', exportBackupFile);
+  $('btnCopyJson').addEventListener('click', copyBackup);
+  $('btnOpenRestore').addEventListener('click', function () {
+    $('restoreText').value = '';
+    openRestore();
+  });
+  $('btnBackupNow').addEventListener('click', function () {
+    $('inpName').value = state.settings.name || '';
+    $('inpStart').value = state.settings.start;
+    $('inpEnd').value = state.settings.end;
+    $('inpStd').value = state.settings.std;
+    openSheet('sheetSettings');
+  });
+  $('restoreText').addEventListener('input', renderRestorePreview);
+  $('btnPickFile').addEventListener('click', function () { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      $('restoreText').value = String(rd.result || '');
+      renderRestorePreview();
+    };
+    rd.readAsText(f);
+    e.target.value = '';
+  });
+  $('btnCancelRestore').addEventListener('click', closeSheets);
+
+  $('btnDoRestore').addEventListener('click', function () {
+    var b = parseBackup($('restoreText').value.trim());
+    if (!b) { toast('备份内容无效，请检查是否复制完整'); return; }
+    var n = 0;
+    Object.keys(b.records).forEach(function (k) { state.records[k] = b.records[k]; n++; });
+    if (b.settings) {
+      if (b.settings.start) state.settings.start = b.settings.start;
+      if (b.settings.end) state.settings.end = b.settings.end;
+      var std = parseFloat(b.settings.std);
+      if (std > 0 && std <= 24) state.settings.std = std;
+      if (b.settings.name) state.settings.name = b.settings.name;
+    }
+    save();
+    resetCursor();
+    renderAll();
+    closeSheets();
+    toast('已恢复 ' + n + ' 条记录');
+  });
+
   /* ---------------- boot ---------------- */
-  load();
+  var hadLocal = load();
   resetCursor();
   renderAll();
+
+  // localStorage 空了但 IndexedDB 还在 → 自动找回
+  if (!hadLocal) {
+    idbGet(function (str) {
+      if (!str) return;
+      var n = 0;
+      try { n = applyData(JSON.parse(str)); } catch (e) { return; }
+      if (!n) return;
+      save();
+      resetCursor();
+      renderAll();
+      toast('已从本机备份找回 ' + n + ' 条记录');
+    });
+  }
+
   setInterval(renderTop, 1000);
 })();
 </script>
